@@ -1,4 +1,4 @@
-# 📊 OpenRouter Widget
+# OpenRouter Widget
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Android](https://img.shields.io/badge/Android-8.0+-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://www.android.com/)
@@ -6,9 +6,11 @@
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 [![Orion Store](https://img.shields.io/badge/Get_it_on-Orion_Store-8A2BE2?style=for-the-badge)](https://rookieenough.github.io/Orion-Data/redirect.html?id=openrouter-widget)
 
+> **[Visit the project website](https://openrouter-widget.mirconegri.com)**
+
 Native Android home-screen widget that shows your live OpenRouter credit balance — nothing more, nothing less.
 
-Built out of a recurring friction point: checking your OpenRouter balance meant opening a browser tab, logging in, and navigating to *Settings → Credits* — three steps for a number that should be one glance away. The widget fetches, caches, and renders that number in a monospace dot-matrix font inside a pure-black widget styled to match the Nothing OS design language. No account system, no analytics, no ads, no subscription.
+Built out of a recurring friction point: checking your OpenRouter balance meant opening a browser tab, logging in, and navigating to *Settings — Credits* — three steps for a number that should be one glance away. The widget fetches, caches, and renders that number in a monospace dot-matrix font inside a pure-black widget styled to match the Nothing OS design language. No account system, no analytics, no ads, no subscription.
 
 ## Table of Contents
 
@@ -21,7 +23,7 @@ Built out of a recurring friction point: checking your OpenRouter balance meant 
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
 - [Usage](#usage)
-- [Configuration](#configuration)
+- [Configuration and Environment](#configuration-and-environment)
 - [Roadmap](#roadmap)
 - [Changelog](#changelog)
 - [Contributing](#contributing)
@@ -84,7 +86,7 @@ These are deliberate scope boundaries and OpenRouter platform constraints, not b
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                    MainActivity (config)                     │
-│  • Paste API key → validates against /api/v1/credits         │
+│  • Paste API key - validates against /api/v1/credits         │
 │  • Choose mode: ACCOUNT or KEY                               │
 │  • Set alert threshold ($)                                   │
 │  • Saves to EncryptedSharedPreferences                       │
@@ -106,14 +108,14 @@ These are deliberate scope boundaries and OpenRouter platform constraints, not b
 │  • Reads cached values + threshold + displayMode             │
 │  • Formats balance as $X.XX with monospace font              │
 │  • Chooses dot color (green vs red) based on mode + threshold│
-│  • Wires PendingIntents: tap → MainActivity, icon → refresh  │
+│  • Wires PendingIntents: tap opens MainActivity, icon refreshes│
 └──────────────────────────────────────────────────────────────┘
                               │
                               ▼
 ┌──────────────────────────────────────────────────────────────┐
 │                    OpenRouter API                            │
-│  GET /api/v1/credits  → { total_credits, total_usage }       │
-│  GET /api/v1/key      → { label, usage, limit, remaining }   │
+│  GET /api/v1/credits  returns { total_credits, total_usage } │
+│  GET /api/v1/key      returns { label, usage, limit, remaining }│
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -152,7 +154,8 @@ This inversion is handled in a single `when` block in `WidgetUpdater.update()` �
 OpenRouterWidget/
 ├── .github/
 │   └── workflows/
-│       └── build-apk.yml              # CI: builds debug APK on every push to main
+│       ├── build-apk.yml              # CI: builds debug APK on every push to main
+│       └── release.yml                # CI: release workflow
 ├── app/
 │   ├── build.gradle.kts               # Module config — AGP, Kotlin, dependencies
 │   ├── proguard-rules.pro
@@ -201,13 +204,13 @@ OpenRouterWidget/
 
 ### Installation (pre-built APK)
 
-1. Download the latest `app-debug.apk` from the [Actions tab](https://github.com/mirconegri/openrouter-widget/actions) → latest green run → *Artifacts* → `openrouter-widget-debug`
+1. Download the latest `app-debug.apk` from the [Actions tab](https://github.com/mirconegri/openrouter-widget/actions) — latest green run — *Artifacts* — `openrouter-widget-debug`
 2. Transfer the APK to your phone — Telegram *Saved Messages* is the fastest method
-3. Tap the APK → *Install* → authorize the source if prompted
+3. Tap the APK — *Install* — authorize the source if prompted
 4. Open **OpenRouter Widget** from the app drawer
-5. Paste your API key → tap **VERIFICA E SALVA**
-6. Set threshold and display mode → **SALVA E AGGIORNA WIDGET**
-7. Go to the home screen → long-press an empty area → *Widgets* → find **OpenRouter** → drag to place
+5. Paste your API key — tap **VERIFICA E SALVA**
+6. Set threshold and display mode — **SALVA E AGGIORNA WIDGET**
+7. Go to the home screen — long-press an empty area — *Widgets* — find **OpenRouter** — drag to place
 
 ### Building locally
 
@@ -248,7 +251,7 @@ Open the app — the key field is pre-filled — paste a new key — tap **VERIF
 
 Tap **LOGOUT** on the configuration screen. This clears all data in `EncryptedSharedPreferences`, including the cached balance. The widget reverts to `NON CONFIGURATO`.
 
-## Configuration
+## Configuration and Environment
 
 All configuration is stored in `EncryptedSharedPreferences` under the file name `openrouter_secure_prefs`. No `.env` file, no external config, no API keys committed to the repository.
 
@@ -284,21 +287,11 @@ Explicitly planned, not yet implemented:
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes with a clear message
-4. Open a Pull Request
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute.
 
-For bugs or feature ideas, open an [Issue](https://github.com/mirconegri/openrouter-widget/issues). When reporting a widget rendering issue, include your device model, Android version, and launcher — `RemoteViews` behavior varies significantly across OEM skins.
+When reporting a widget rendering issue, include your device model, Android version, and launcher — `RemoteViews` behavior varies significantly across OEM skins.
 
-### Author
-
-**Mirco Negri** — Computer Science @ UniTrento
-
-[![Portfolio](https://img.shields.io/badge/Portfolio-00599C?style=for-the-badge&logo=globe&logoColor=white)](https://mirconegri.com)
-[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mirconegri)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/mirco-negri-263810225)
-[![Gmail](https://img.shields.io/badge/Gmail-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:mirconegri06@gmail.com)
+Maintained by **Mirco Negri** — Computer Science @ UniTrento.
 
 ## License
 
