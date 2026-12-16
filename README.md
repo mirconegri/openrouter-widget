@@ -52,7 +52,7 @@ Built out of a recurring friction point: checking your OpenRouter balance meant 
 - Background auto-refresh — `WorkManager` refreshes every 45 minutes when a network connection is available
 - Error resilience — if the network is down or the key is invalid, the widget keeps showing the last known good value with a small red indicator instead of crashing or blanking out
 - Encrypted key storage — API key persisted via `EncryptedSharedPreferences` backed by the Android Keystore, never logged, never transmitted anywhere except OpenRouter
-- Resizable — supports 2×1 (compact) and 2×2 (full) layouts, `targetCellWidth="2"` on Android 12+
+- Resizable — 2×1 by default (`targetCellWidth="2"`, `targetCellHeight="1"` on Android 12+), resizable horizontally and vertically
 - Zero framework overhead — classic `RemoteViews` and XML layouts; no Jetpack Glance, no Compose, no navigation library
 
 ## Known Limitations
@@ -60,7 +60,7 @@ Built out of a recurring friction point: checking your OpenRouter balance meant 
 These are deliberate scope boundaries and OpenRouter platform constraints, not bugs:
 
 - **Workspace mode unavailable on personal accounts** — OpenRouter only exposes `/workspaces` and `/keys` management endpoints to Business and Enterprise plans via a Provisioning API Key. On a personal Free or Standard account, that key does not exist, so workspace-level display modes are unreachable. The current release ships Account and single-key modes only.
-- **OAuth not supported** — the OpenRouter OAuth flow does not accept custom URI schemes (`openrouterwidget://`) as a `callback_url`, so the browser cannot return the authorization code to the app. A full PKCE implementation was built and tested — it dead-ends silently at the redirect step. This is an OpenRouter-side constraint. The API key is pasted manually.
+- **OAuth not supported** — the OpenRouter OAuth flow does not accept custom URI schemes (`openrouterwidget://`) as a `callback_url`, so the browser cannot return the authorization code to the app. A PKCE prototype was built and tested — it dead-ends silently at the redirect step, so the OAuth code was removed. This is an OpenRouter-side constraint. The API key is pasted manually.
 - **No automatic refresh below 30 minutes** — `WorkManager`'s minimum periodic interval is 15 minutes, but Android throttles background work below 30 minutes on most devices. The 45-minute interval is a battery/accuracy tradeoff. Manual refresh always works immediately.
 - **`RemoteViews` used instead of Jetpack Glance** — Glance's `glance-appwidget` compiler plugin produces opaque errors on OEM skins (Nothing OS included) under AGP 8.5 + Kotlin 1.9. This was a deliberate stability decision, not a knowledge gap.
 - **Single configuration per app** — multiple widget instances are supported, but they all share the same configuration. Per-widget display mode override is a tracked roadmap item.
@@ -71,15 +71,20 @@ These are deliberate scope boundaries and OpenRouter platform constraints, not b
 |---|---|---|
 | Kotlin | 1.9.24 | |
 | Android Gradle Plugin | 8.5.2 | |
-| Gradle | 8.7 | |
+| Gradle | 8.7 | Via the Gradle wrapper (`gradlew`) |
 | `minSdk` | 26 | Android 8.0 — required by `EncryptedSharedPreferences` |
 | `targetSdk` / `compileSdk` | 34 | Android 14 |
+| `androidx.core:core-ktx` | 1.13.1 | AndroidX core extensions |
+| `androidx.appcompat:appcompat` | 1.7.0 | `AppCompatActivity` for the config screen |
+| `com.google.android.material:material` | 1.12.0 | Material components for the config screen |
+| `androidx.constraintlayout:constraintlayout` | 2.1.4 | Layout support |
+| `androidx.lifecycle:lifecycle-runtime-ktx` | 2.8.4 | `lifecycleScope` coroutines in the config screen |
 | `androidx.work:work-runtime-ktx` | 2.9.1 | Periodic background refresh |
 | `androidx.security:security-crypto` | 1.1.0-alpha06 | Keystore-backed encrypted preferences |
 | OkHttp | 4.12.0 | HTTP client for OpenRouter API calls |
 | kotlinx-coroutines-android | 1.8.1 | Async suspend functions |
 | VT323 | — | Open-source dot-matrix font (SIL OFL), bundled in `res/font/` |
-| GitHub Actions | — | CI pipeline — builds the debug APK on every push to `main` |
+| GitHub Actions | — | CI pipeline — builds the debug APK on every push to `main`, publishes the release APK on `v*` tags |
 
 ## Architecture
 
@@ -90,7 +95,7 @@ These are deliberate scope boundaries and OpenRouter platform constraints, not b
 │  • Choose mode: ACCOUNT or KEY                               │
 │  • Set alert threshold ($)                                   │
 │  • Saves to EncryptedSharedPreferences                       │
-│  • Forces immediate widget refresh via WorkManager           │
+│  • Updates widgets immediately, schedules periodic refresh   │
 └──────────────────────────────────────────────────────────────┘
                               │
                               ▼
@@ -136,7 +141,7 @@ This inversion is handled in a single `when` block in `WidgetUpdater.update()` �
 
 **Why `RemoteViews` instead of Jetpack Glance?** Glance is Google's recommended widget API since 2023, but its compiler plugin still produces opaque errors on OEM skins under AGP 8.5 + Kotlin 1.9. Nothing OS is one of the affected skins. `RemoteViews` with XML layouts is battle-tested across a decade of Android versions, has no such surprises, and the widget has no state that would benefit from Glance's composability. Stability over novelty.
 
-**Why a manual API key instead of OAuth?** OpenRouter's OAuth implementation does not support custom URI schemes as a `callback_url`. The full PKCE flow was implemented, tested, and confirmed to dead-end at the redirect step — the browser stays on `openrouter.ai` and never returns the authorization code. This is a documented OpenRouter constraint. The manual key path adds one copy-paste for the user and works unconditionally.
+**Why a manual API key instead of OAuth?** OpenRouter's OAuth implementation does not support custom URI schemes as a `callback_url`. A PKCE prototype was implemented, tested, and confirmed to dead-end at the redirect step — the browser stays on `openrouter.ai` and never returns the authorization code — so the OAuth code was removed. This is a documented OpenRouter constraint. The manual key path adds one copy-paste for the user and works unconditionally.
 
 **Why `EncryptedSharedPreferences` instead of `DataStore`?** `DataStore` is the modern replacement for `SharedPreferences` but has no encrypted variant backed by the Android Keystore. `EncryptedSharedPreferences` is deprecated in the Jetpack Security library but remains the only officially supported path for Keystore-encrypted secrets without rolling custom crypto. When Google ships an encrypted `DataStore`, this will migrate.
 
@@ -146,16 +151,16 @@ This inversion is handled in a single `when` block in `WidgetUpdater.update()` �
 
 **Why cache the last known value instead of showing an error state?** A widget that blanks out the moment Wi-Fi drops provides no value. The last known balance is almost always still relevant for the "do I have enough credit for this prompt" question, so it stays on screen with a red dot and an `OFFLINE · HH:MM` status line. The value goes blank only if the app has never successfully fetched at all.
 
-**Why GitHub Actions instead of local builds?** The development machine is a Windows PC without the Android SDK installed. The GitHub Actions workflow runs `gradle assembleDebug` on a clean Ubuntu runner and uploads the artifact — no local toolchain required. Local builds via Android Studio remain fully supported.
+**Why GitHub Actions instead of local builds?** The development machine is a Windows PC without the Android SDK installed. The GitHub Actions workflow runs `./gradlew assembleDebug` on a clean Ubuntu runner and uploads the artifact — no local toolchain required. Local builds with the Gradle wrapper remain fully supported.
 
 ## Project Structure
 
 ```
-OpenRouterWidget/
+openrouter-widget/
 ├── .github/
 │   └── workflows/
 │       ├── build-apk.yml              # CI: builds debug APK on every push to main
-│       └── release.yml                # CI: release workflow
+│       └── release.yml                # CI: publishes the release APK on v* tags
 ├── app/
 │   ├── build.gradle.kts               # Module config — AGP, Kotlin, dependencies
 │   ├── proguard-rules.pro
@@ -186,11 +191,27 @@ OpenRouterWidget/
 │           │   └── themes.xml
 │           └── xml/
 │               └── widget_info.xml    # AppWidgetProvider metadata
+├── assets/                            # README screenshots and app icon
+│   ├── app-icon.png
+│   ├── app-icon.svg
+│   ├── app-icon@2x.png
+│   ├── config-preview.png
+│   ├── home-widget-account.png
+│   ├── home-widget-key.png
+│   └── post-setup.png
+├── gradle/
+│   └── wrapper/
+│       ├── gradle-wrapper.jar         # Gradle wrapper bootstrap (Gradle 8.7)
+│       └── gradle-wrapper.properties
 ├── .gitignore
 ├── build.gradle.kts
+├── CONTRIBUTING.md
 ├── gradle.properties
-├── settings.gradle.kts
-└── README.md
+├── gradlew                            # Gradle wrapper (Linux/macOS)
+├── gradlew.bat                        # Gradle wrapper (Windows)
+├── LICENSE
+├── README.md
+└── settings.gradle.kts
 ```
 
 ## Getting Started
@@ -200,16 +221,16 @@ OpenRouterWidget/
 - An OpenRouter account with at least one API key — create one at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys)
 - A device running Android 8.0 (API 26) or later — designed for Nothing OS 3.0+ but works on any launcher that supports standard `RemoteViews` widgets
 - For installing the APK: enable *Install unknown apps* for your transfer source (Telegram, browser, file manager)
-- For building locally: Android Studio with JDK 17, or the Android SDK and Gradle 8.7 on the command line
+- For building locally: JDK 17 and the Android SDK (platform 34). Gradle itself comes from the included wrapper — no separate Gradle install needed
 
 ### Installation (pre-built APK)
 
-1. Download the latest `app-debug.apk` from the [Actions tab](https://github.com/mirconegri/openrouter-widget/actions) — latest green run — *Artifacts* — `openrouter-widget-debug`
+1. Download `openrouter-widget-v2.0.1.apk` from the [latest release](https://github.com/mirconegri/openrouter-widget/releases/latest). The published APK is a debug build (`assembleDebug`), signed with the debug key — it is a sideload, not a Play Store build. For the newest `main` build instead, use the [Actions tab](https://github.com/mirconegri/openrouter-widget/actions) — latest green run — *Artifacts* — `openrouter-widget-debug`
 2. Transfer the APK to your phone — Telegram *Saved Messages* is the fastest method
 3. Tap the APK — *Install* — authorize the source if prompted
 4. Open **OpenRouter Widget** from the app drawer
-5. Paste your API key — tap **VERIFICA E SALVA**
-6. Set threshold and display mode — **SALVA E AGGIORNA WIDGET**
+5. Paste your API key — tap **VERIFY AND SAVE**
+6. Set display mode and threshold — tap **SAVE AND REFRESH WIDGET**
 7. Go to the home screen — long-press an empty area — *Widgets* — find **OpenRouter** — drag to place
 
 ### Building locally
@@ -221,7 +242,7 @@ cd openrouter-widget
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-On Windows, use `.\gradlew.bat assembleDebug` from PowerShell. The APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
+On Windows, use `.\gradlew.bat assembleDebug` from PowerShell. The APK lands at `app/build/outputs/apk/debug/app-debug.apk`. The wrapper downloads Gradle 8.7 on first run; point it at your SDK with the `ANDROID_HOME` environment variable or a `local.properties` file containing `sdk.dir=<path to SDK>` (Android Studio creates that file for you).
 
 If you don't have the Android SDK installed, skip local builds — the GitHub Actions workflow produces the same APK on every push to `main`.
 
@@ -231,10 +252,10 @@ If you don't have the Android SDK installed, skip local builds — the GitHub Ac
 
 1. **API key** — paste your `sk-or-v1-…` key from OpenRouter. The app validates it against `/api/v1/credits`; if the balance appears in the status line, the key is valid.
 2. **Display mode** — choose one:
-   - *Saldo Account (credito residuo)* — widget shows `$credits − $usage`
-   - *Uso chiave API (questa key)* — widget shows the cumulative usage of the pasted key
+   - *Account balance (remaining credit)* — widget shows `$credits − $usage`
+   - *API key usage (this key)* — widget shows the cumulative usage of the pasted key
 3. **Threshold** — in Account mode: your "running low" alert level. In Key mode: your "spent too much" alert level.
-4. Tap **SALVA E AGGIORNA WIDGET**
+4. Tap **SAVE AND REFRESH WIDGET**
 
 ### Daily use
 
@@ -245,11 +266,17 @@ If you don't have the Android SDK installed, skip local builds — the GitHub Ac
 
 ### Changing the API key
 
-Open the app — the key field is pre-filled — paste a new key — tap **VERIFICA E SALVA**. The old key is overwritten in Keystore-encrypted storage immediately.
+The key field is only shown while logged out, so changing the key starts with a logout:
+
+1. Open the app — tap **LOGOUT**
+2. Paste the new key — tap **VERIFY AND SAVE**
+3. Set display mode and threshold again — tap **SAVE AND REFRESH WIDGET**
+
+Logging out clears everything in `EncryptedSharedPreferences` — the old key, the cached balance, and your mode and threshold, which reset to the defaults (Account mode, $2.00).
 
 ### Logging out
 
-Tap **LOGOUT** on the configuration screen. This clears all data in `EncryptedSharedPreferences`, including the cached balance. The widget reverts to `NON CONFIGURATO`.
+Tap **LOGOUT** on the configuration screen. This clears all data in `EncryptedSharedPreferences`, including the cached balance. The widget reverts to `NOT CONFIGURED`.
 
 ## Configuration and Environment
 
