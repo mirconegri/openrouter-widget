@@ -30,7 +30,7 @@ class OpenRouterWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    /** Feedback visivo immediato: mette "SYNC..." su tutti i widget */
+    /** Immediate visual feedback: show "SYNC..." on every widget */
     private fun showSyncing(context: Context) {
         val mgr = AppWidgetManager.getInstance(context)
         val ids = mgr.getAppWidgetIds(ComponentName(context, OpenRouterWidgetProvider::class.java))
