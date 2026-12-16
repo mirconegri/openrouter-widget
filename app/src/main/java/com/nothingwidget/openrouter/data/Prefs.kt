@@ -52,10 +52,6 @@ class Prefs(context: Context) {
         get() = prefs.getString(KEY_LAST_ERROR, null)
         set(v) = prefs.edit().putString(KEY_LAST_ERROR, v).apply()
 
-    var oauthCodeVerifier: String?
-        get() = prefs.getString(KEY_CODE_VERIFIER, null)
-        set(v) = prefs.edit().putString(KEY_CODE_VERIFIER, v).apply()
-
     fun logout() { prefs.edit().clear().apply() }
 
     companion object {
@@ -70,6 +66,5 @@ class Prefs(context: Context) {
         private const val KEY_LABEL = "label"
         private const val KEY_LAST_UPDATE = "last_update"
         private const val KEY_LAST_ERROR = "last_error"
-        private const val KEY_CODE_VERIFIER = "code_verifier"
     }
 }
